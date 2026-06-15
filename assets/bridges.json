@@ -1,0 +1,69 @@
+{
+  "bridges": [
+    {
+      "name": "Pharos Native Mailbox",
+      "id": "pharos-native",
+      "feeBps": 1,
+      "feePercent": "0.01%",
+      "latencyMs": 5000,
+      "useCase": "Pharos ↔ EVM (fastest)",
+      "rwaCompliant": false
+    },
+    {
+      "name": "deBridge DLN",
+      "id": "debridge",
+      "feeBps": 3,
+      "feePercent": "0.03%",
+      "latencyMs": 30000,
+      "useCase": "General (0-TVL preferred)",
+      "rwaCompliant": false
+    },
+    {
+      "name": "LayerZero v2",
+      "id": "layerzero",
+      "feeBps": 5,
+      "feePercent": "0.05%",
+      "latencyMs": 60000,
+      "useCase": "General cross-chain messaging",
+      "rwaCompliant": false
+    },
+    {
+      "name": "Circle CCTP",
+      "id": "cctp",
+      "feeBps": 0,
+      "feePercent": "0%",
+      "latencyMs": 900000,
+      "useCase": "USDC native transfers only",
+      "rwaCompliant": false,
+      "supportedTokens": ["USDC"]
+    },
+    {
+      "name": "Chainlink CCIP",
+      "id": "ccip",
+      "feeBps": 8,
+      "feePercent": "0.08%",
+      "latencyMs": 120000,
+      "useCase": "RWA-only compliance route",
+      "rwaCompliant": true,
+      "note": "Required for regulated tokens (T-Bills, structured RWA products)"
+    },
+    {
+      "name": "Axelar",
+      "id": "axelar",
+      "feeBps": 6,
+      "feePercent": "0.06%",
+      "latencyMs": 90000,
+      "useCase": "General cross-chain",
+      "rwaCompliant": false
+    },
+    {
+      "name": "Wormhole",
+      "id": "wormhole",
+      "feeBps": 8,
+      "feePercent": "0.08%",
+      "latencyMs": 120000,
+      "useCase": "General cross-chain",
+      "rwaCompliant": false
+    }
+  ]
+}
