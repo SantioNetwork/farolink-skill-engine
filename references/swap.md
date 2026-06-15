@@ -180,3 +180,87 @@ forge verify-contract <contract_address> contracts/FaroLinkRouter.sol:FaroLinkRo
 > 1. Complete Write Operation Pre-checks (see SKILL.md)
 > 2. Wait 10 seconds between deploy and verify
 > 3. Confirm deployment on `atlantic.pharosscan.xyz`
+
+---
+
+## Admin Operations (Owner Only)
+
+### Update Swap Fee
+
+```bash
+cast send $FAROLINK_ROUTER "setFeeBps(uint16)" <new_fee_bps> \
+  --private-key $PRIVATE_KEY --rpc-url $RPC
+# Example: Set fee to 25 bps (0.25%)
+# cast send $FAROLINK_ROUTER "setFeeBps(uint16)" 25 --private-key $PRIVATE_KEY --rpc-url $RPC
+```
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `_feeBps` | uint16 | Yes | New fee in basis points (max 100 = 1%) |
+
+### Update Fee Recipient
+
+```bash
+cast send $FAROLINK_ROUTER "setFeeRecipient(address)" <new_recipient> \
+  --private-key $PRIVATE_KEY --rpc-url $RPC
+```
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `_feeRecipient` | address | Yes | New fee recipient address (cannot be zero) |
+
+### Transfer Ownership
+
+```bash
+cast send $FAROLINK_ROUTER "transferOwnership(address)" <new_owner> \
+  --private-key $PRIVATE_KEY --rpc-url $RPC
+```
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `newOwner` | address | Yes | New owner address (cannot be zero) |
+
+### Error Handling (Admin)
+
+| Error Signature | Cause | Suggested Action |
+|----------------|-------|------------------|
+| `Not owner` | Caller is not the current owner | Only the owner can call admin functions |
+| `Fee too high` | New fee exceeds MAX_FEE_BPS (100) | Maximum fee is 100 bps (1%) |
+| `Zero address` | Tried to set fee recipient or owner to 0x0 | Provide a valid non-zero address |
+
+---
+
+## Query Swap Events
+
+### Get Recent Swap Events
+
+```bash
+cast logs --from-block 0 --address $FAROLINK_ROUTER \
+  "Swapped(address,address,address,uint256,uint256,uint256,address)" \
+  --rpc-url $RPC
+```
+
+### Event Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `user` | address (indexed) | The wallet that executed the swap |
+| `tokenIn` | address (indexed) | Input token address |
+| `tokenOut` | address (indexed) | Output token address |
+| `amountIn` | uint256 | Input amount in wei |
+| `amountOut` | uint256 | Output amount received in wei |
+| `feeTaken` | uint256 | Fee collected in wei |
+| `dex` | address | DEX pool used for the swap |
+
+### Get Fee Update Events
+
+```bash
+cast logs --from-block 0 --address $FAROLINK_ROUTER \
+  "FeeUpdated(uint16,uint16)" \
+  --rpc-url $RPC
+```
+
+> **Agent Guidelines**:
+> 1. Admin operations require `msg.sender == owner`
+> 2. Always verify current owner before attempting admin ops: `cast call $FAROLINK_ROUTER "owner()(address)"`
+> 3. Fee changes emit `FeeUpdated(oldBps, newBps)` — show both old and new values

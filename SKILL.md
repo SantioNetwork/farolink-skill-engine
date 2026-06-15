@@ -50,6 +50,8 @@ export PRIVATE_KEY=0xYOUR_PRIVATE_KEY_HERE
 
 # Pharos Atlantic RPC
 export RPC=https://testnet.dplabs-internal.com
+# Alternative Pharos Atlantic RPCs (fallback)
+# export RPC=https://atlantic.dplabs-internal.com
 
 # Derive deployer address
 export DEPLOYER=$(cast wallet address --private-key $PRIVATE_KEY)
@@ -99,6 +101,8 @@ Network details are stored in `assets/networks.json`. The primary network is:
 | Deploy FaroLinkRouter / set up router contract | forge script deploy | → [references/swap.md](references/swap.md#deployment) |
 | Verify FaroLinkRouter / verify contract on explorer | forge verify-contract | → [references/swap.md](references/swap.md#verification) |
 | Check API health / is FaroLink API running | `curl` health endpoint | → [references/query.md](references/query.md#api-health) |
+| Update swap fee / change fee bps | `cast send setFeeBps()` (owner only) | → [references/swap.md](references/swap.md#read-router-state) |
+| Change fee recipient | `cast send setFeeRecipient()` (owner only) | → [references/swap.md](references/swap.md#read-router-state) |
 
 ## General Error Handling
 
@@ -143,3 +147,57 @@ Every operation that calls the FaroLink API must pass these checks first:
 2. **Address Format**: Ensure all addresses are `0x` + 40 hex characters (42 total)
 3. **Amount Format**: Ensure amounts are non-negative integers as decimal strings (no `0x`, no decimals)
 4. **Chain ID**: Ensure chain IDs are positive integers matching `assets/networks.json`
+
+## Agent Prompt Examples
+
+These examples show how a user might phrase requests and how the agent should route them:
+
+| User Says | Agent Reads | Agent Does |
+|-----------|-------------|------------|
+| "How much WPHRS would I get for 1000 USDC?" | `assets/tokens.json` → `references/route.md` | Look up USDC (6 decimals) → convert to `1000000000` → `curl POST /v1/quote` → parse `expectedOutput` → convert back to human-readable |
+| "Swap 100 USDC for WPHRS" | `references/route.md` → `references/swap.md` | Get quote → extract `poolAddress` + `expectedOutput` → approve → `cast send swap(...)` |
+| "Bridge 500 USDC from Ethereum to Pharos" | `references/bridge.md` | Get cross-chain quote with `userAddress` → return `intentPayload` for EIP-712 signing → execute → track |
+| "Can my wallet trade USDM?" | `assets/tokens.json` (USDM has `rwa` tag) → `references/compliance.md` | `curl /v1/compliance/$DEPLOYER?chainId=688689` → check `isKYCed` + `amlRisk` → report status |
+| "Did my transfer arrive?" | `references/track.md` | `curl /v1/status/$TRACKING_HASH` → parse status → if `DELIVERED`, show tx details |
+| "What's the current swap fee?" | `references/query.md` | `cast call feeBps()(uint16)` → convert to percentage |
+| "List supported tokens on Pharos" | `assets/tokens.json` | Read JSON file → display table of tokens with symbols, addresses, decimals |
+
+## Quick Reference — All Commands at a Glance
+
+```bash
+# ── SETUP ──────────────────────────────────────────────────────────
+export PRIVATE_KEY=0x...
+export RPC=https://testnet.dplabs-internal.com
+export DEPLOYER=$(cast wallet address --private-key $PRIVATE_KEY)
+export FAROLINK_API=https://api.farolink.xyz
+export FAROLINK_ROUTER=0xD499C6681e5496e69434C97e9B52C61Da62d4Fd6
+
+# ── QUERY (free — no gas) ──────────────────────────────────────────
+cast balance $DEPLOYER --rpc-url $RPC --ether
+cast call <token> "balanceOf(address)(uint256)" $DEPLOYER --rpc-url $RPC
+cast call $FAROLINK_ROUTER "feeBps()(uint16)" --rpc-url $RPC
+cast call $FAROLINK_ROUTER "feeRecipient()(address)" --rpc-url $RPC
+cast call $FAROLINK_ROUTER "owner()(address)" --rpc-url $RPC
+
+# ── ROUTE QUOTE (via API) ──────────────────────────────────────────
+curl -s -X POST "$FAROLINK_API/v1/quote" \
+  -H "Content-Type: application/json" \
+  -d '{"fromChain":688689,"toChain":688689,"fromToken":"<addr>","toToken":"<addr>","amountIn":"<wei>"}' | jq .
+
+# ── SWAP (on-chain) ────────────────────────────────────────────────
+cast send <token> "approve(address,uint256)" $FAROLINK_ROUTER <amount> --private-key $PRIVATE_KEY --rpc-url $RPC
+cast send $FAROLINK_ROUTER "swap(address,address,uint256,uint256,address,bytes)" \
+  <tokenIn> <tokenOut> <amountIn> <minOut> <dex> <swapData> --private-key $PRIVATE_KEY --rpc-url $RPC
+
+# ── COMPLIANCE CHECK ───────────────────────────────────────────────
+curl -s "$FAROLINK_API/v1/compliance/$DEPLOYER?chainId=688689" | jq .
+
+# ── BRIDGE (via API) ───────────────────────────────────────────────
+curl -s -X POST "$FAROLINK_API/v1/execute" -H "Content-Type: application/json" -d '{"intent":{...signed...}}' | jq .
+
+# ── TRACK DELIVERY ─────────────────────────────────────────────────
+curl -s "$FAROLINK_API/v1/status/<tracking_hash>" | jq .
+
+# ── HEALTH CHECK ───────────────────────────────────────────────────
+curl -s "$FAROLINK_API/health" | jq .
+```
